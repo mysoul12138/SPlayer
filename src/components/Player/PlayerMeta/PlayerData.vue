@@ -224,6 +224,10 @@ const sourceMap: Record<string, string> = {
   [SongUnlockServer.NETEASE]: "Netease",
   [SongUnlockServer.KUWO]: "Kuwo",
   [SongUnlockServer.BODIAN]: "Bodian",
+  [SongUnlockServer.KUGOU]: "Kugou",
+  [SongUnlockServer.MIGU]: "Migu",
+  [SongUnlockServer.QQ]: "QQ",
+  [SongUnlockServer.LX]: "LX",
   local: "Local",
   streaming: "Streaming",
 };

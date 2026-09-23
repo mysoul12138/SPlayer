@@ -69,8 +69,13 @@ export const unlockSongUrl = (
   server: SongUnlockServer,
   songName?: string,
   artist?: string,
+  extra?: { album?: string; duration?: number },
 ) => {
-  const params = server === SongUnlockServer.NETEASE ? { id } : { keyword, songName, artist };
+  // netease 走 id 直链；kuwo/bodian 走搜索匹配；统一引擎源携带完整歌曲信息
+  const params =
+    server === SongUnlockServer.NETEASE
+      ? { id }
+      : { keyword, songName, artist, album: extra?.album, duration: extra?.duration };
   return request({
     baseURL: "/api/unblock",
     url: `/${server}`,

@@ -16,6 +16,7 @@ import { toFileUrl } from "@/utils/fileUrl";
 import { AI_AUDIO_LEVELS } from "@/utils/meta";
 import { handleSongQuality } from "@/utils/helper";
 import { openUserLogin } from "@/utils/modal";
+import { resolveLxSongUrl } from "@/core/player/lx/lxMusicStrategy";
 
 /**
  * 歌曲解锁服务器
@@ -24,6 +25,12 @@ export enum SongUnlockServer {
   NETEASE = "netease",
   BODIAN = "bodian",
   KUWO = "kuwo",
+  /** 统一引擎音源（@unblockneteasemusic/server） */
+  KUGOU = "kugou",
+  MIGU = "migu",
+  QQ = "qq",
+  /** 落雪音源脚本（渲染进程内执行，不经 Fastify） */
+  LX = "lx",
 }
 
 /** 歌曲播放地址信息 */
@@ -289,6 +296,7 @@ class SongManager {
     const artistName = Array.isArray(song.artists)
       ? song.artists.map((a) => a.name).join(" & ")
       : song.artists;
+    const albumName = typeof song.album === "object" ? song.album?.name : song.album;
     const keyWord = song.name + "-" + artistName;
     if (!songId || !keyWord) {
       return { id: songId, url: undefined };
@@ -308,16 +316,29 @@ class SongManager {
       return { id: songId, url: undefined };
     }
 
-    // 并发执行
+    // 并发执行；lx 为渲染进程内沙箱解析，不走 HTTP 解锁接口
     const results = await Promise.allSettled(
       servers.map((server) =>
-        unlockSongUrl(songId, keyWord, server, song.name, String(artistName || "")).then(
-          (result) => ({
-            server,
-            result,
-            success: result.code === 200 && !!result.url,
-          }),
-        ),
+        (server === SongUnlockServer.LX
+          ? resolveLxSongUrl(song).then((lxResult) => ({
+              server,
+              result: lxResult
+                ? { code: 200, url: lxResult.url, quality: lxResult.quality }
+                : { code: 404, url: null },
+              success: !!lxResult?.url,
+            }))
+          : unlockSongUrl(
+              songId,
+              keyWord,
+              server,
+              song.name,
+              String(artistName || ""),
+              { album: albumName, duration: song.duration },
+            ).then((result) => ({
+              server,
+              result,
+              success: result.code === 200 && !!result.url,
+            }))),
       ),
     );
 
@@ -327,9 +348,11 @@ class SongManager {
         const unlockUrl = r.value?.result?.url;
         // 解锁成功后，触发下载
         this.triggerCacheDownload(songId, unlockUrl);
-        // 推断音质
+        // 推断音质：lx 源已带音质推断，其他源按 URL 特征判断
         let quality = QualityType.HQ;
-        if (unlockUrl && (unlockUrl.includes(".flac") || unlockUrl.includes(".wav"))) {
+        if (r.value.result.quality) {
+          quality = r.value.result.quality;
+        } else if (unlockUrl && (unlockUrl.includes(".flac") || unlockUrl.includes(".wav"))) {
           quality = QualityType.SQ;
         }
         console.log(`最终音质判断：详细输出：`, { unlockUrl, quality });

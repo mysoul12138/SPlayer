@@ -4,6 +4,7 @@ import { serverLog } from "../../main/logger";
 import axios from "axios";
 import getKuwoSongUrl from "./kuwo";
 import getBodianSongUrl from "./bodian";
+import getEngineSongUrl, { UNBLOCK_ENGINE_PLATFORMS } from "./engine";
 
 /**
  * 直接获取 网易云云盘 链接
@@ -87,5 +88,27 @@ export const initUnblockAPI = async (fastify: FastifyInstance) => {
       return reply.send(result);
     },
   );
+
+  // 统一引擎音源（kugou / migu / bilibili），由 @unblockneteasemusic/server 内部搜索匹配
+  for (const platform of UNBLOCK_ENGINE_PLATFORMS) {
+    fastify.get(
+      `/unblock/${platform}`,
+      async (
+        req: FastifyRequest<{ Querystring: { [key: string]: string } }>,
+        reply: FastifyReply,
+      ) => {
+        const { id, songName, artist, album, duration } = req.query;
+        const songId = Number(id) || 0;
+        const result = await getEngineSongUrl(platform, {
+          id: songId,
+          name: songName || "",
+          artists: artist || "",
+          album: album || undefined,
+          duration: Number(duration) || 0,
+        });
+        return reply.send(result);
+      },
+    );
+  }
   serverLog.info("🌐 Register UnblockAPI successfully");
 };

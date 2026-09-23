@@ -1,5 +1,6 @@
 import { TimeFormat } from "@/composables/useTimeFormat";
 import { SongUnlockServer } from "@/core/player/SongManager";
+import type { LxMusicScriptConfig } from "@/types/lxMusic";
 import type { SongLevelType } from "@/types/main";
 import { defaultAMLLDbServer } from "@/utils/meta";
 import { defineStore } from "pinia";
@@ -172,6 +173,10 @@ export interface SettingState {
   useSongUnlock: boolean;
   /** 歌曲解锁音源 */
   songUnlockServer: { key: SongUnlockServer; enabled: boolean }[];
+  /** 落雪音源脚本列表 */
+  lxMusicScripts: LxMusicScriptConfig[];
+  /** 当前激活的落雪音源 ID */
+  activeLxMusicApiId: string | null;
   /** 显示倒计时 */
   countDownShow: boolean;
   /** 显示歌词条 */
@@ -530,7 +535,13 @@ export const useSettingStore = defineStore("setting", {
       { key: SongUnlockServer.BODIAN, enabled: true },
       { key: SongUnlockServer.NETEASE, enabled: true },
       { key: SongUnlockServer.KUWO, enabled: false },
+      { key: SongUnlockServer.KUGOU, enabled: false },
+      { key: SongUnlockServer.MIGU, enabled: false },
+      { key: SongUnlockServer.QQ, enabled: false },
+      { key: SongUnlockServer.LX, enabled: true },
     ],
+    lxMusicScripts: [],
+    activeLxMusicApiId: null,
     countDownShow: true,
     barLyricShow: true,
     timeFormat: "current-total",

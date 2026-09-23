@@ -6,7 +6,7 @@ import type { SettingState } from "../setting";
 /**
  * 当前设置 Schema 版本号
  */
-export const CURRENT_SETTING_SCHEMA_VERSION = 12;
+export const CURRENT_SETTING_SCHEMA_VERSION = 13;
 
 /**
  * 迁移函数类型
@@ -196,6 +196,25 @@ export const settingMigrations: Record<number, MigrationFunction> = {
     if (!Array.isArray(servers)) return {};
     return {
       songUnlockServer: servers.filter((s) => (s.key as string) !== "gequbao"),
+    };
+  },
+  13: (state) => {
+    // 新增统一引擎解锁源（酷狗/咪咕/QQ，默认关闭，需 cookie 或等上游恢复后手动启用）
+    // 与落雪音源脚本解锁源（默认启用，需用户自行导入脚本后生效），追加到列表末尾
+    const servers = Array.isArray(state.songUnlockServer) ? state.songUnlockServer : [];
+    const has = (key: SongUnlockServer) => servers.some((s) => s.key === key);
+    const added = [...servers];
+    for (const key of [SongUnlockServer.KUGOU, SongUnlockServer.MIGU, SongUnlockServer.QQ]) {
+      if (!has(key)) added.push({ key, enabled: false });
+    }
+    if (!has(SongUnlockServer.LX)) added.push({ key: SongUnlockServer.LX, enabled: true });
+    const changed = added.length !== servers.length;
+    if (!changed) return {};
+    // 老用户持久化状态中补齐落雪音源字段
+    return {
+      songUnlockServer: added,
+      lxMusicScripts: Array.isArray(state.lxMusicScripts) ? state.lxMusicScripts : [],
+      activeLxMusicApiId: state.activeLxMusicApiId ?? null,
     };
   },
 };
