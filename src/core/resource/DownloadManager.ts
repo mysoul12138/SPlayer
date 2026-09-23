@@ -4,6 +4,7 @@ import { isElectron } from "@/utils/env";
 import { saveAs } from "file-saver";
 import { cloneDeep } from "lodash-es";
 import { songDownloadUrl, songLyric, songUrl, unlockSongUrl, songLyricTTML } from "@/api/song";
+import { resolveLxSongUrl } from "@/core/player/lx/lxMusicStrategy";
 import { qqMusicMatch } from "@/api/qqmusic";
 import { songLevelData } from "@/utils/meta";
 import { getPlayerInfoObj } from "@/utils/format";
@@ -51,7 +52,6 @@ interface DownloadStrategy {
  */
 class SongDownloadStrategy implements DownloadStrategy {
   private settingStore = useSettingStore();
-  private dataStore = useDataStore();
 
   // prepare 阶段准备的状态
   private _downloadUrl = "";
@@ -277,12 +277,11 @@ class SongDownloadStrategy implements DownloadStrategy {
     }
 
     // 尝试使用解锁链接
-    const isVipUser = this.dataStore.userData?.vipType > 0;
-    const isRestricted = this.song.free === 1 || this.song.free === 4 || this.song.free === 8;
-    const canUseUnlock = !isRestricted || isVipUser;
-
-    if (this.settingStore.useUnlockForDownload && canUseUnlock) {
+    // 开启「使用解锁音源下载」即进入解锁链：官方链接在上方已尝试，
+    // 受限（灰色）歌曲正是解锁音源的目标场景，是否放行由用户的显式开关决定
+    if (this.settingStore.useUnlockForDownload) {
       try {
+        // 启用的解锁源（含 lx：lx 走渲染进程内沙箱解析，与播放链 SongManager 同款分支处理）
         const servers = this.settingStore.songUnlockServer
           .filter((s) => s.enabled)
           .map((s) => s.key);
@@ -295,13 +294,22 @@ class SongDownloadStrategy implements DownloadStrategy {
         if (servers.length > 0) {
           const results = await Promise.allSettled(
             servers.map((server) =>
-              unlockSongUrl(this.song.id, keyWord, server, this.song.name, String(artist)).then(
-                (result) => ({
-                  server,
-                  result,
-                  success: result.code === 200 && !!result.url,
-                }),
-              ),
+              (server === "lx"
+                ? // lx 落雪脚本源：渲染进程内沙箱解析，按下载音质档位取链（内部含降档回退）
+                  resolveLxSongUrl(this.song, this.quality).then((lxResult) => ({
+                    server,
+                    result: lxResult
+                      ? { code: 200, url: lxResult.url }
+                      : { code: 404, url: null },
+                    success: !!lxResult?.url,
+                  }))
+                : unlockSongUrl(this.song.id, keyWord, server, this.song.name, String(artist)).then(
+                    (result) => ({
+                      server,
+                      result,
+                      success: result.code === 200 && !!result.url,
+                    }),
+                  )),
             ),
           );
 

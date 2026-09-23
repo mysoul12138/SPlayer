@@ -296,7 +296,10 @@ export const openDownloadSong = async (song: SongType) => {
   if (!isLogin()) return openUserLogin();
   // 是否可下载
   if (!song) return window.$message.warning("请正确选择歌曲");
-  if (song.free !== 0 && dataStore.userData.vipType === 0 && !song?.pc) {
+  // 开启解锁音源下载后，灰色歌曲也放行（由下载链路的解锁音源兜底取链）
+  const settingStore = useSettingStore();
+  const unlockDownload = settingStore.useUnlockForDownload && settingStore.songUnlockServer.some((s) => s.enabled);
+  if (!unlockDownload && song.free !== 0 && dataStore.userData.vipType === 0 && !song?.pc) {
     return window.$message.warning("账号会员等级不足，请提升权限");
   }
   const { default: DownloadModal } = await import("@/components/Modal/DownloadModal.vue");
