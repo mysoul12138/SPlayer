@@ -109,6 +109,9 @@ const playSeek = ref<number>(player.getSeek() + statusStore.getSongOffset(musicS
 
 // 实时更新播放进度
 const { pause: pauseSeek, resume: resumeSeek } = useRafFn(() => {
+  // 窗口隐藏时跳过写入：playSeek 每帧赋值都会驱动歌词组件 setCurrentTime，
+  // 主进程开启了 disable-renderer-backgrounding，不自行门控后台照样满帧跑
+  if (document.hidden) return;
   const songId = musicStore.playSong?.id;
   const offsetTime = statusStore.getSongOffset(songId);
   playSeek.value = player.getSeek() + offsetTime;

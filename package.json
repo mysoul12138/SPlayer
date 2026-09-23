@@ -153,6 +153,9 @@
     "ignoredBuiltDependencies": [
       "register-scheme",
       "wasm-pack"
-    ]
+    ],
+    "patchedDependencies": {
+      "@applemusic-like-lyrics/core@0.5.1": "patches/@applemusic-like-lyrics__core@0.5.1.patch"
+    }
   }
 }

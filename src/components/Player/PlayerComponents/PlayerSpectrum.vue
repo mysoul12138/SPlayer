@@ -24,23 +24,28 @@ const isKeepDrawing = ref<boolean>(true);
  * 绘制音乐频谱图
  */
 const drawSpectrum = () => {
+  // 窗口隐藏/最小化时跳过绘制（外层 useRafFn 循环空转近乎零成本）：
+  // 主进程开启了 disable-renderer-backgrounding，不自行门控则后台照样满帧燃烧
+  if (document.hidden) return;
   const spectrumData = player.getSpectrumData();
 
   if (!spectrumData) return;
-  // 转换为普通数组并处理
-  const data = Array.from(spectrumData).slice(10);
   if (!isKeepDrawing.value || !canvasRef.value) return;
+  // 数据不足（如 analyser 未就绪）时跳过绘制
+  if (spectrumData.length <= 10) return;
   // 设置画布宽度，最大为 1600
-  canvasRef.value.width = document.body.clientWidth >= 1600 ? 1600 : document.body.clientWidth;
+  const canvasWidth = document.body.clientWidth >= 1600 ? 1600 : document.body.clientWidth;
   // 设置画布高度
-  canvasRef.value.height = props.height || 80;
+  const canvasHeight = props.height || 80;
+  // 仅在尺寸真的变化时写入 canvas 宽高：每帧赋值会重建绘制缓冲区并重置上下文状态
+  if (canvasRef.value.width !== canvasWidth || canvasRef.value.height !== canvasHeight) {
+    canvasRef.value.width = canvasWidth;
+    canvasRef.value.height = canvasHeight;
+  }
   // 获取2D上下文
   const ctx: CanvasRenderingContext2D | null = canvasRef.value.getContext("2d");
-  // 画布宽高
-  const canvasWidth = canvasRef.value.width;
-  const canvasHeight = canvasRef.value.height;
-  // 频谱数量
-  const numBars = data.length / 2.5;
+  // 频谱数量（等价于原 Array.from(data).slice(10) 的长度推导）
+  const numBars = (spectrumData.length - 10) / 2.5;
   // 圆角半径
   const cornerRadius = props.radius || 2.5;
   // 柱形宽度
@@ -48,10 +53,12 @@ const drawSpectrum = () => {
   if (!ctx) return;
   // 清除画布
   ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+  // 设置柱形颜色，如果未设置则使用默认颜色（与具体柱子无关，提到循环外每帧只设一次）
+  ctx.fillStyle = props.color || "#efefef";
   // 遍历音频频谱数据
   for (let i = 0; i < numBars; i++) {
-    // 计算柱形高度
-    const barHeight = (data[i] / 255) * canvasHeight;
+    // 计算柱形高度（直读共享频谱缓冲并按下标跳过前 10 项，免每帧 Array.from+slice 双重拷贝）
+    const barHeight = (spectrumData[i + 10] / 255) * canvasHeight;
     // 计算柱形的 x 和 y 坐标
     const x1 = i * barWidth + canvasWidth / 2;
     const x2 = canvasWidth / 2 - (i + 1) * barWidth;

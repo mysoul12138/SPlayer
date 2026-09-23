@@ -106,6 +106,7 @@ onBeforeUnmount(() => {
 });
 
 onUnmounted(() => {
+  document.removeEventListener("visibilitychange", handleVisibilityChange);
   if (disposeTimer) {
     clearTimeout(disposeTimer);
     disposeTimer = null;
@@ -138,6 +139,21 @@ watch(
     }
   },
 );
+
+/**
+ * 页面不可见时暂停背景渲染
+ * AMLL 的 BackgroundRender 内部没有 visibilitychange 门控（歌词组件有），
+ * 且主进程开启了 disable-renderer-backgrounding，最小化/隐藏后 WebGL 会满帧空烧，
+ * 这里在包装层补上门控；恢复可见时仅在处于播放状态才 resume
+ */
+const handleVisibilityChange = () => {
+  if (document.hidden) {
+    bgRenderRef.value?.pause();
+  } else if (props.playing) {
+    bgRenderRef.value?.resume();
+  }
+};
+document.addEventListener("visibilitychange", handleVisibilityChange);
 
 watch(
   () => props.flowSpeed,
