@@ -21,6 +21,15 @@ import { closeTaskbarLyricWindow } from "./windows/taskbar-lyric-window";
 // 屏蔽报错
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = "true";
 
+// macOS 从访达启动时不继承 shell 环境，补上 Homebrew 路径，否则找不到 mpv
+if (process.platform === "darwin") {
+  const extraDirs = ["/opt/homebrew/bin", "/usr/local/bin"];
+  const currentDirs = (process.env.PATH ?? "").split(":").filter(Boolean);
+  process.env.PATH = [...extraDirs, ...currentDirs]
+    .filter((dir, index, all) => all.indexOf(dir) === index)
+    .join(":");
+}
+
 // 便携模式下设置用户数据路径
 if (process.env.PORTABLE_EXECUTABLE_DIR) {
   processLog.info(
